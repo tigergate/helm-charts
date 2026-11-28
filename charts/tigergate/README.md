@@ -83,7 +83,7 @@ rejected. Region codes are listed at
 | `admission.allowedRegistries` | `[]` | Non-empty enables image-trust enforcement. |
 | `admission.failurePolicy` | `Ignore` | `Ignore` keeps the cluster working if the webhook is down. |
 | `sensor.enabled` | `true` | Runtime eBPF DaemonSet. |
-| `sensor.image.repository` / `.tag` | `tigergate/tigergate-sensor` / `1.0.5` | Pinned, not `latest` — see [Sensor image pinning](#sensor-image-pinning). |
+| `sensor.image.repository` / `.tag` | `tigergate/tigergate-sensor` / `1.0.6` | Pinned, not `latest` — see [Sensor image pinning](#sensor-image-pinning). |
 | `sensor.ingestGrpcAddr` | `""` | Event-shipping address. Empty falls back to `backend.ingestGrpcAddr` (direct to the platform). Set to route events through the operator relay instead. |
 | `sensor.privileged` / `.hostPID` | `true` / `true` | Required for eBPF and reading kernel state. |
 | `sensor.mountKernelDebug` | `true` | Mounts `/sys/kernel/debug` and `/sys/fs/bpf`. |
@@ -95,6 +95,7 @@ rejected. Region codes are listed at
 | `sensor.export.maxSizeMb` / `.maxBackups` | `10` / `3` | Bounds the export file's on-disk footprint. |
 | `sensor.enforcement` | `true` | Whether runtime policies may block on this cluster. `false` loads every policy in monitor mode: matches are reported, nothing is blocked. |
 | `sensor.extraArgs` / `.extraEnv` | `[]` | Extra CLI flags / env vars for the sensor container. |
+| `sensor.updates.channel` | `""` | `stable` or `early`: the sensor follows that channel's tag and TigerGate updates it node by node. Empty pins `sensor.image.tag`. See [Scheduled sensor updates](#scheduled-sensor-updates). |
 | `nodeScanner.enabled` | `false` | CIS host-scanner. On for self-hosted, off for managed clusters. |
 | `nodeScanner.checkKubeletFiles` | `true` | CIS §4.1 kubelet file ownership/permission checks. |
 | `remediation.enabled` | `false` | AI-fix preview/apply executor. |
@@ -111,6 +112,43 @@ See [values.yaml](values.yaml) for the complete, authoritative list.
 because the sensor is privileged and loads eBPF into every node's kernel; an
 unpinned tag could let different nodes silently run different sensor
 versions after a reboot or reschedule. Bump it deliberately when you upgrade.
+
+### Scheduled sensor updates
+
+With `sensor.updates.channel=stable` (or `early`) the sensor image is the
+channel tag with `imagePullPolicy: Always`, and no node changes on its own:
+
+1. Each sensor reports its version and channel on its heartbeat.
+2. When the channel carries a newer release, TigerGate gives nodes restart
+   turns, inside the maintenance window set under Runtime, Agents, and at most
+   the configured share of a cluster's nodes at once (20% by default, at least
+   one node).
+3. A node with a turn exits cleanly; the kubelet restarts it and pulls the tag.
+4. A node that does not come back on the new release within 15 minutes halts
+   that cluster's rollout until someone resumes it in the console.
+
+TigerGate needs no write access to the cluster for this. A pinned install
+(channel empty, the default) is never restarted for an update; upgrade it with
+`helm upgrade --set sensor.image.tag=<version>`.
+
+### Sensor only
+
+`values-sensor-only.yaml` runs the sensor and nothing else (no operator,
+admission webhook, node scanner or remediator), for clusters whose posture
+comes from TigerGate's agentless scan through the cloud connection (EKS today):
+
+```bash
+helm install tigergate oci://registry.tigergate.dev/charts/tigergate \
+  --namespace tigergate-system --create-namespace \
+  -f values-sensor-only.yaml \
+  --set backend.apiKey=<tg_ org API key> \
+  --set clusterName=<the cluster's name in your cloud account>
+```
+
+`clusterName` must be the cluster's EKS name: it is how runtime events join the
+agentless scan of the same cluster. With the operator off, the chart adds a
+read-only ClusterRole for the sensor's pod and namespace lookups
+(`sensor.enableK8sApi`).
 
 ## Common configurations
 

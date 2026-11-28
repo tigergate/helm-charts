@@ -33,7 +33,20 @@ app.kubernetes.io/managed-by: {{ .Release.Service }}
 {{- end -}}
 
 {{- define "tigergate.sensorImage" -}}
+{{- if include "tigergate.sensorChannel" . -}}
+{{ .Values.sensor.image.repository }}:{{ include "tigergate.sensorChannel" . }}
+{{- else -}}
 {{ .Values.sensor.image.repository }}:{{ .Values.sensor.image.tag }}
+{{- end -}}
+{{- end -}}
+
+{{/*
+tigergate.sensorChannel: the release channel the sensor image floats on (sensor.updates.channel: stable or early), or
+empty when the image is pinned to sensor.image.tag. On a channel the platform updates sensors node by node; see values.
+*/}}
+{{- define "tigergate.sensorChannel" -}}
+{{- $ch := (.Values.sensor.updates | default dict).channel | default "" | lower -}}
+{{- if or (eq $ch "stable") (eq $ch "early") -}}{{ $ch }}{{- else if $ch -}}{{ fail "sensor.updates.channel must be stable, early or empty" }}{{- end -}}
 {{- end -}}
 
 {{/*

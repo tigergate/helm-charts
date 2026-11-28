@@ -1,0 +1,33 @@
+{{- /*
+The sensor's own read access, for a sensor-only install (controller.enabled=false, values-sensor-only.yaml): with the
+controller on, its read role already covers what the sensor reads. The sensor's Kubernetes API watch
+(sensor.enableK8sApi) attaches pod, namespace and node names to process events; it reads nothing else and writes
+nothing.
+*/ -}}
+{{- if and .Values.sensor.enabled .Values.sensor.enableK8sApi (not .Values.controller.enabled) }}
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ include "tigergate.fullname" . }}-sensor-read
+  labels:
+    {{- include "tigergate.labels" . | nindent 4 }}
+rules:
+  - apiGroups: [""]
+    resources: ["pods", "namespaces", "nodes"]
+    verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ include "tigergate.fullname" . }}-sensor-read
+  labels:
+    {{- include "tigergate.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: {{ include "tigergate.fullname" . }}-sensor-read
+subjects:
+  - kind: ServiceAccount
+    name: {{ include "tigergate.serviceAccountName" . }}
+    namespace: {{ .Release.Namespace }}
+{{- end }}

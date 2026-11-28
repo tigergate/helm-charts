@@ -65,7 +65,13 @@ spec:
       containers:
         - name: tigergate-sensor
           image: {{ include "tigergate.sensorImage" . | quote }}
+          {{- if include "tigergate.sensorChannel" . }}
+          # On a channel tag every container start pulls the channel's current image: the platform's staged update
+          # restarts the sensor, and the restart brings the new release.
+          imagePullPolicy: Always
+          {{- else }}
           imagePullPolicy: {{ .Values.sensor.image.pullPolicy }}
+          {{- end }}
           args:
             {{- if .Values.sensor.enableK8sApi }}
             - --enable-k8s-api
@@ -115,6 +121,11 @@ spec:
             {{- end }}
             - name: TIGERGATE_CLUSTER_NAME
               value: {{ required "clusterName is required" .Values.clusterName | quote }}
+            {{- with (include "tigergate.sensorChannel" .) }}
+            # The channel this sensor's image floats on: the platform stages updates only for a floating sensor.
+            - name: TIGERGATE_UPDATE_CHANNEL
+              value: {{ . | quote }}
+            {{- end }}
             - name: NODE_NAME
               valueFrom:
                 fieldRef:
@@ -130,8 +141,11 @@ spec:
           securityContext:
             privileged: {{ .Values.sensor.privileged }}
             {{- if not .Values.sensor.privileged }}
+            # The set the sensor's engine (1.8) runs unprivileged with, plus BPF/PERFMON for kernels that split them out of
+            # SYS_ADMIN. SYSLOG reads kernel symbol addresses, so kernel stack traces resolve to function names;
+            # DAC_OVERRIDE opens the host files the sensor reads regardless of their owner.
             capabilities:
-              add: ["BPF", "PERFMON", "SYS_RESOURCE", "SYS_ADMIN", "SYS_PTRACE"]
+              add: ["BPF", "PERFMON", "SYS_RESOURCE", "SYS_ADMIN", "SYS_PTRACE", "DAC_OVERRIDE", "SYSLOG"]
             {{- end }}
             runAsNonRoot: false
             runAsUser: 0

@@ -1,0 +1,23 @@
+# Sensor-only preset: the TigerGate eBPF runtime sensor and nothing else in the cluster. Posture (KSPM) comes from
+# TigerGate's agentless scan of the cluster through your cloud connection, so the operator, admission webhook, node
+# scanner and remediator stay off. The sensor is pinned to sensor.image.tag. To let TigerGate update it node by node,
+# inside the maintenance window set in the console, add --set sensor.updates.channel=stable (or early).
+#
+#   helm install tigergate oci://registry.tigergate.dev/charts/tigergate -n tigergate-system --create-namespace \
+#     -f values-sensor-only.yaml --set backend.apiKey=<key> --set clusterName=<the cluster's name in your cloud>
+#
+# clusterName must be the cluster's name in your cloud account (the EKS, AKS or GKE name): it is how TigerGate joins the
+# sensor's events to the agentless scan of the same cluster.
+
+controller:
+  enabled: false
+admission:
+  enabled: false
+nodeScanner:
+  enabled: false
+remediation:
+  enabled: false
+sensor:
+  enabled: true
+  updates:
+    channel: ""

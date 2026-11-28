@@ -15,7 +15,7 @@ clusterName: ""
 
 image:
   repository: tigergate/tigergate-kspm-agent
-  tag: "1.0.5"
+  tag: "1.0.6"
   pullPolicy: IfNotPresent
 
 controller:
@@ -63,9 +63,16 @@ sensor:
     repository: tigergate/tigergate-sensor
     # Pin, don't float on "latest" — a privileged, eBPF-loading DaemonSet
     # shouldn't silently change what it runs on a node reboot. The git tag
-    # is v1.0.5; the image on Docker Hub has no "v".
-    tag: "1.0.5"
+    # is v1.0.6; the image on Docker Hub has no "v".
+    tag: "1.0.6"
     pullPolicy: IfNotPresent
+  # Scheduled updates. Empty (the default) keeps the image pinned to image.tag above: you update with helm upgrade.
+  # "stable" or "early" floats the image on that release channel's tag (pulled at every start) and lets TigerGate update
+  # the sensors node by node: at most a share of the cluster at once, inside your maintenance window (set in the
+  # console), and halted if a restarted node does not come back on the new release. "early" gets releases before
+  # "stable"; use it on a test cluster.
+  updates:
+    channel: ""
   ingestGrpcAddr: ""
   privileged: true
   hostPID: true
